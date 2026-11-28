@@ -20,7 +20,7 @@ tools. See the [browser status report](web-status.md).
    the page. Browser saves are tied to the site origin.
 
 If a replacement ISO fails verification, the launcher keeps the previous
-verified ISO available for the current tab.
+verified ISO and its prepared game available in the current tab.
 
 ## Serve a prepared package
 

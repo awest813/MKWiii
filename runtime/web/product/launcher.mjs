@@ -4,19 +4,23 @@ const $ = id => document.getElementById(id);
 const discInput = $('disc-file');
 const discDrop = $('disc-drop');
 const runtimeHost = $('runtime-host');
+const playButton = $('play-game');
 let selectedFile, token, gameFrame, statusTimer, saveInFlight;
+let verifyingDisc = false, runtimeReady = false;
 const workerUrl = new URL('disc-worker.mjs', location.href);
 const isolationRequested = new URL(location.href).searchParams.get('mkw-isolate') === '1';
 function status(message, state = '') { $('launch-status').textContent = message; $('state-dot').className = `state-dot ${state}`; }
 function discardRuntime() {
     clearInterval(statusTimer); gameFrame?.remove(); gameFrame = null;
-    $('play-game').disabled = true; $('play-label').textContent = 'Start game';
+    runtimeReady = false;
+    playButton.disabled = true; $('play-label').textContent = 'Start game';
     runtimeHost.classList.remove('playing');
     runtimeHost.setAttribute('aria-hidden', 'true');
     runtimeHost.inert = true;
 }
 function runtimeLoadFailed(message) {
     discardRuntime();
+    if (verifyingDisc) return;
     if (selectedFile && token) {
         status(`${message} Retry using your selected ISO.`, 'error');
         $('play-label').textContent = 'Retry game';
@@ -158,7 +162,9 @@ async function choose(file) {
         return;
     }
     discInput.disabled = true;
-    discardRuntime();
+    playButton.disabled = true;
+    verifyingDisc = true;
+    discDrop.setAttribute('aria-busy', 'true');
     showDisc(file);
     try {
         status('Opening local disc reader…');
@@ -189,19 +195,28 @@ async function choose(file) {
         });
         selectedFile = file;
         token = candidateToken;
+        discardRuntime();
         prepareGame();
     } catch (error) {
-        discardRuntime();
         showDisc(selectedFile);
-        if (selectedFile) {
+        if (runtimeReady) {
+            status(`${error.message} Start game to use your previous ISO.`, 'error');
+            playButton.disabled = false;
+        } else if (gameFrame) {
+            status(`${error.message} Your previous ISO is still loading.`, 'error');
+        } else if (selectedFile) {
             $('play-label').textContent = 'Load game';
-            $('play-game').disabled = false;
+            playButton.disabled = false;
             status(`${error.message} Choose Load game to use your verified ISO.`, 'error');
         } else {
             status(error.message, 'error');
         }
     }
-    finally { discInput.disabled = false; }
+    finally {
+        verifyingDisc = false;
+        discInput.disabled = false;
+        discDrop.removeAttribute('aria-busy');
+    }
 }
 function prepareGame() {
     $('play-game').disabled = true;
@@ -219,7 +234,8 @@ function prepareGame() {
             if (probe?.aborted) { runtimeLoadFailed(probe.aborted); return; }
             const text = gameFrame?.contentDocument?.getElementById('status')?.textContent;
             if (text && text !== lastStatus && !text.startsWith('Ready.')) {
-                lastStatus = text; lastProgress = performance.now(); status(text);
+                lastStatus = text; lastProgress = performance.now();
+                if (!verifyingDisc) status(text);
             }
         } catch { /* Wait for the same-origin game document to load. */ }
         if (performance.now() - lastProgress >= 180000) {
@@ -255,7 +271,12 @@ window.addEventListener('drop', event => {
 window.addEventListener('message', event => {
     if (event.origin !== location.origin || event.source !== gameFrame?.contentWindow) return;
     if (event.data?.type === 'mkw-runtime-ready') {
-        clearInterval(statusTimer); status('Ready to race. Your progress saves in this browser.', 'ready'); $('play-game').disabled = false;
+        clearInterval(statusTimer);
+        runtimeReady = true;
+        if (!verifyingDisc) {
+            status('Ready to race. Your progress saves in this browser.', 'ready');
+            playButton.disabled = false;
+        }
     } else if (['mkw-runtime-failed', 'mkw-runtime-stopped'].includes(event.data?.type)) {
         clearInterval(statusTimer);
         if ($('game-stage').hidden) runtimeLoadFailed(event.data.message);
