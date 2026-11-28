@@ -2,8 +2,10 @@
 
 The launcher runs an experimental local build of the WebAssembly and WebGPU
 port. You need a prepared static package from a browser development build.
-The public repository does not currently contain the complete build and
-packaging tools. See the [browser status report](web-status.md).
+The browser launcher source lives in `runtime/web/product/`. The public
+checkout contains the launcher and synthetic browser harness. A playable
+package also needs the browser development build and its static packaging
+tools. See the [browser status report](web-status.md).
 
 ## Play from a local ISO
 
@@ -40,8 +42,12 @@ Cross-Origin-Embedder-Policy: require-corp
 
 Use a host that supports custom response headers. If the package includes a
 `_headers` file, keep it alongside `index.html` and confirm that the host
-applies its rules. Upload-only hosts that omit the isolation headers cannot run
-this build. For deployment under a path prefix, check that both the isolation
+applies its rules. If an HTTPS host omits these headers, open the launcher in
+its own tab and choose **Enable browser isolation**. The local disc service
+worker reloads the launcher and supplies the missing isolation headers on
+the launcher and game documents. This requires the host to serve the worker
+as JavaScript and allow service worker registration. Explicit host policies
+still apply. For deployment under a path prefix, check that both the isolation
 and cache rules cover that path.
 
 ## Check the deployed launcher
@@ -49,11 +55,12 @@ and cache rules cover that path.
 1. Open the direct launcher URL in a top-level browser tab.
 2. Check the launcher response for both isolation headers in DevTools.
 3. Run `window.crossOriginIsolated` in the console. It must return `true` before
-   the game can run. If it returns `false`, verify the actual HTTP responses
-   from the host or CDN.
-4. Confirm the game frame, worker, manifests and a Wasm chunk load with the
-   expected response types. Select an ISO and check that the game starts,
-   saves, and restores progress after reopening.
+   the game can run. If it returns `false` after enabling isolation, verify
+   the actual HTTP responses from the host or CDN.
+4. Confirm the game frame, worker, manifests, and Wasm chunks load with the
+   expected response types. If the build uses AudioWorklet playback, check the
+   audio modules too. Select an ISO and check that the game starts, saves, and
+   restores progress after reopening.
 
 Local packaging and HTTP checks passed. A public deployment of the optimized
 package still needs verification.
@@ -73,12 +80,15 @@ node runtime/web/serve-static.mjs build-web-static --port 4177
 ```
 
 After deploying a prepared package, the origin verifier checks the launcher,
-runtime and worker headers, JavaScript response types, and chunk caching.
+runtime and worker headers, JavaScript response types, all Wasm chunk routes,
+and every AudioWorklet module enabled by the build metadata.
 
 ```powershell
 node runtime/web/verify-static-origin.mjs https://your-host.example/mkw/
 ```
 
 If Save & Exit reports a storage failure, use **Browser controls → Download
-save backup** while the game remains open. If the runtime fails during startup,
-**Retry game** reuses the verified ISO in the current tab.
+save backup** while the game remains open. Choose **Exit without saving** if
+you need to return to the launcher after a failed save. Confirming the exit
+may lose unsaved progress. Both **Load game** after an exit and **Retry game**
+after a startup failure reuse the verified ISO in the current tab.

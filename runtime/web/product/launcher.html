@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-requires-growable-memory="@MKW_WEB_GROWABLE_MEMORY_JSON@">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Play your own Mario Kart Wii PAL disc in the browser. Local disc loading, browser saves and up to four players.">
+  <title>MKWiii · Browser launcher</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+  <main id="launcher">
+    <header class="masthead"><span class="brand"><span class="brand-mark" aria-hidden="true">M</span> MKWiii</span><a href="#browser-check">Browser compatibility</a></header>
+    <div class="launch-layout">
+    <section class="setup" aria-labelledby="setup-title">
+      <h1 id="setup-title">Play in your browser</h1>
+      <p class="lede">Use your own Mario Kart Wii PAL disc image. The browser reads it directly from this device.</p>
+      <label class="disc-picker" id="disc-drop" for="disc-file">
+        <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="24" cy="24" r="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M26 9a15 15 0 0 1 13 13M9 26a15 15 0 0 0 13 13" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <strong id="disc-label">Choose your ISO</strong><span id="disc-detail">or drop it anywhere on this page</span>
+        <input id="disc-file" type="file" accept=".iso,application/x-iso9660-image" aria-label="Choose your ISO" aria-describedby="disc-detail" disabled>
+      </label>
+      <p class="disc-format">PAL ISO · RMCP01 revision 0</p>
+      <div class="load-state"><span id="state-dot" class="state-dot"></span><p id="launch-status" role="status" aria-live="polite">Checking your browser…</p></div>
+      <button id="enable-isolation" class="primary" type="button" hidden>Enable browser isolation</button>
+      <details id="hosting-help" hidden>
+        <summary>Required hosting headers</summary>
+        <p>Serve the launcher and its runtime files with these HTTP response headers.</p>
+        <ul>
+          <li><code>Cross-Origin-Opener-Policy: same-origin</code></li>
+          <li><code>Cross-Origin-Embedder-Policy: require-corp</code></li>
+        </ul>
+      </details>
+      <p id="embedded-help" class="fine" hidden><a id="open-launcher" target="_blank" rel="noopener">Open the launcher in its own tab ↗</a></p>
+      <button id="play-game" class="primary" type="button" disabled><span id="play-label">Start game</span><span aria-hidden="true">→</span></button>
+      <p class="fine">Experimental browser build. Game speed varies by device.</p>
+    </section>
+    <aside class="setup-guide" aria-label="Before you play">
+      <section id="browser-check"><h2>Browser compatibility</h2><ul id="requirements"><li>Checking browser support…</li></ul></section>
+      <section><h2>Controllers</h2><div id="controllers" class="controllers" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div><p id="controller-status" class="fine" role="status">Connect a controller and press a button to detect it.</p><p>Press <kbd>F10</kbd> in game to assign controllers or use keyboard and mouse.</p></section>
+      <details><summary>Supported disc images</summary><p>Use an unmodified PAL ISO, disc ID <strong>RMCP01, revision 0</strong>. Convert RVZ, WBFS and compressed images to ISO first.</p></details>
+      <details><summary>Saves and backups</summary><p>Progress is tied to this browser and site address. Use the in-game Browser controls panel to download or restore a backup.</p></details>
+    </aside>
+    </div>
+  </main>
+  <section id="game-stage" hidden aria-label="Game">
+    <div class="game-toolbar">
+      <span class="brand">MKWiii</span>
+      <span id="game-state" role="status">Playing locally</span>
+      <div class="game-actions">
+        <button id="game-fullscreen" type="button">Fullscreen</button>
+        <button id="back-launcher" type="button">Save &amp; exit</button>
+        <button id="exit-without-saving" type="button" hidden>Exit without saving</button>
+      </div>
+    </div>
+  </section>
+  <div id="runtime-host" aria-hidden="true" inert></div>
+  <noscript>This launcher needs JavaScript and a Chromium browser with WebGPU and WebAssembly JSPI.</noscript>
+  <script type="module" src="launcher.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+@import url('./launcher-base.css');
+
+:root {
+  --game-toolbar-height: 56px;
+}
+
+.disc-picker:has(input:disabled) {
+  background: var(--bg);
+  border-color: var(--line);
+  cursor: default;
+}
+
+.disc-picker input:disabled {
+  cursor: inherit;
+}
+
+.game-toolbar {
+  height: var(--game-toolbar-height);
+}
+
+.game-actions {
+  flex: none;
+  white-space: nowrap;
+}
+
+.game-toolbar #game-state {
+  display: block;
+  max-height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+#runtime-host.playing {
+  top: var(--game-toolbar-height);
+  height: calc(100dvh - var(--game-toolbar-height));
+}
+
+@media (max-width: 600px) {
+  :root {
+    --game-toolbar-height: 88px;
+  }
+
+  .game-toolbar {
+    display: grid;
+    grid-template: 36px minmax(0, 1fr) / 1fr auto;
+    column-gap: 8px;
+    row-gap: 0;
+    padding-block: 4px;
+  }
+
+  .game-toolbar #game-state {
+    grid-area: 2 / 1 / 3 / 3;
+    align-self: start;
+  }
+}
+#hosting-help {
+    margin: 0 0 12px;
+    overflow-wrap: anywhere;
+}
+
+#embedded-help {
+    margin: 0 0 12px;
+}
+
+#embedded-help a {
+    text-decoration: underline;
+}
