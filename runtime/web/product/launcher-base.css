@@ -15,7 +15,7 @@ button, input { font: inherit; }
 button, summary { cursor: pointer; }
 button:disabled { cursor: default; }
 a { color: inherit; text-underline-offset: .22em; }
-:focus-visible, .disc-picker:focus-within { outline: 3px solid var(--accent); outline-offset: 5px; }
+:focus-visible, .disc-picker:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 5px; }
 [hidden] { display: none !important; }
 
 #launcher { max-width: 1120px; margin: auto; padding: 0 clamp(18px, 5vw, 56px); }

@@ -74,7 +74,7 @@ export async function openDiscImage(blob, { verify = true, progress = () => {}, 
         else pending = (async () => {
             const bytes = await raw(dataStart + index * CLUSTER, CLUSTER);
             if (!encrypted) return bytes.slice(0x400);
-            const plain = await decryptRawCbc(key, bytes.slice(0x3d0, 0x3e0), bytes.slice(0x400));
+            const plain = await decryptRawCbc(key, bytes.subarray(0x3d0, 0x3e0), bytes.subarray(0x400));
             stats.decryptedBlocks++;
             return plain;
         })();
