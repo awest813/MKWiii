@@ -46,8 +46,9 @@ applies its rules. If an HTTPS host omits these headers, open the launcher in
 its own tab and choose **Enable browser isolation**. The local disc service
 worker reloads the launcher and supplies the missing isolation headers on
 the launcher and game documents. This requires the host to serve the worker
-as JavaScript and allow service worker registration. Explicit host policies
-still apply. For deployment under a path prefix, check that both the isolation
+as JavaScript and allow service worker registration. A hard reload bypasses
+the worker, so the launcher offers **Enable browser isolation** again after
+one. Explicit host policies still apply. For deployment under a path prefix, check that both the isolation
 and cache rules cover that path.
 
 ## Check the deployed launcher
@@ -89,6 +90,7 @@ node runtime/web/verify-static-origin.mjs https://your-host.example/mkw/
 
 If Save & Exit reports a storage failure, use **Browser controls → Download
 save backup** while the game remains open. Choose **Exit without saving** if
-you need to return to the launcher after a failed save. Confirming the exit
+you need to return to the launcher after a failed save. The launcher also
+offers it as soon as the game stops. Confirming the exit
 may lose unsaved progress. Both **Load game** after an exit and **Retry game**
 after a startup failure reuse the verified ISO in the current tab.

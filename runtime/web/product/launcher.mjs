@@ -56,7 +56,8 @@ if (requirements.some(([, passed]) => passed === false)) {
         status('Open the launcher over HTTPS or on localhost.', 'error');
     } else if (!globalThis.crossOriginIsolated) {
         if (window.top === window) {
-            if (hasLocalDiscServices && !isolationRequested) {
+            // After a hard reload the worker could not add the isolation headers, so offer it again.
+            if (hasLocalDiscServices && (!isolationRequested || !navigator.serviceWorker.controller)) {
                 $('enable-isolation').hidden = false;
                 status('Enable browser isolation to reload this launcher and select your ISO.');
             } else {
@@ -143,8 +144,14 @@ function worker() {
             cleanup(); reject(new Error('The disc reader did not activate. Reload this page and retry.'));
         }, 15000);
         serviceWorker.addEventListener('controllerchange', check);
-        Promise.resolve().then(() => serviceWorker.register(workerUrl, { type: 'module', scope: './' })).then(() => {
-            if (!settled) { registered = true; check(); }
+        Promise.resolve().then(() => serviceWorker.register(workerUrl, { type: 'module', scope: './' })).then(registration => {
+            if (settled) return;
+            registered = true; check();
+            // A hard reload bypasses the worker, and an already-active worker never claims
+            // the page again. It still serves this page's messages and later navigations.
+            const active = registration.active;
+            if (!settled && !serviceWorker.controller && active?.scriptURL === workerUrl.href &&
+                !registration.installing && !registration.waiting) { cleanup(); resolve(active); }
         }, error => { if (!settled) { cleanup(); reject(error); } });
     });
 }
@@ -280,7 +287,10 @@ window.addEventListener('message', event => {
     } else if (['mkw-runtime-failed', 'mkw-runtime-stopped'].includes(event.data?.type)) {
         clearInterval(statusTimer);
         if ($('game-stage').hidden) runtimeLoadFailed(event.data.message);
-        else $('game-state').textContent = 'Game stopped. Open Browser controls for details.';
+        else {
+            $('game-state').textContent = 'Game stopped. Open Browser controls for details.';
+            exitWithoutSaving.hidden = false;
+        }
     }
 });
 $('play-game').addEventListener('click', () => {

@@ -127,11 +127,13 @@ async function serve(event, pathname) {
     if (pathname === '/__mkw/manifest.json') return Response.json({ version: 1, files: mounted.files }, { headers: isolated });
     const file = mounted.byUrl.get(pathname);
     if (!file) return new Response(null, { status: 404, headers: isolated });
-    const selected = range(event.request.headers.get('Range'), file.size);
-    if (!selected && file.size) return new Response(null, { status: 416, headers: { ...isolated, 'Content-Range': `bytes */${file.size}` } });
-    const [start, end] = selected ?? [0, -1], count = end - start + 1;
+    // An empty file has no satisfiable byte range, so answer any Range request with the whole (empty) body.
+    const rangeHeader = file.size ? event.request.headers.get('Range') : null;
+    const selected = range(rangeHeader, file.size);
+    if (!selected) return new Response(null, { status: 416, headers: { ...isolated, 'Content-Range': `bytes */${file.size}` } });
+    const [start, end] = selected, count = end - start + 1;
     const headers = { ...isolated, 'Content-Type': 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Content-Length': String(count) };
-    const partial = event.request.headers.has('Range');
+    const partial = Boolean(rangeHeader);
     if (partial) headers['Content-Range'] = `bytes ${start}-${end}/${file.size}`;
     if (event.request.method === 'HEAD') return new Response(null, { status: partial ? 206 : 200, headers });
     let bytes;

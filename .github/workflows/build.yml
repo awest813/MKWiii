@@ -105,6 +105,17 @@ jobs:
           cmake --build build-web --parallel 3
           ctest --test-dir build-web --output-on-failure
 
+  web_launcher:
+    name: Web (browser launcher unit tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Run the launcher, disc reader and service worker tests
+        run: node --test runtime/web/*.test.mjs
+
   web_smoke:
     name: Web (aurora renders in headless Chromium)
     runs-on: ubuntu-24.04
