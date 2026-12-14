@@ -7,6 +7,7 @@ const runtimeHost = $('runtime-host');
 const playButton = $('play-game');
 let selectedFile, token, gameFrame, statusTimer, saveInFlight;
 let verifyingDisc = false, runtimeReady = false;
+const launcherTitle = document.title, playingTitle = 'MKWiii · Playing';
 const workerUrl = new URL('disc-worker.mjs', location.href);
 const isolationRequested = new URL(location.href).searchParams.get('mkw-isolate') === '1';
 function status(message, state = '') { $('launch-status').textContent = message; $('state-dot').className = `state-dot ${state}`; }
@@ -123,7 +124,7 @@ function controllers() {
     if (controllerStatus.textContent !== message) controllerStatus.textContent = message;
 }
 window.addEventListener('gamepadconnected', controllers); window.addEventListener('gamepaddisconnected', controllers);
-setInterval(() => { if (!$('launcher').hidden) controllers(); }, 1000);
+setInterval(() => { if (!document.hidden && !$('launcher').hidden) controllers(); }, 1000);
 navigator.serviceWorker?.addEventListener('message', event => {
     if (selectedFile && event.data?.type === 'mkw-request-disc' && event.data.token === token && event.ports[0] &&
         event.source?.scriptURL === workerUrl.href)
@@ -302,6 +303,7 @@ $('play-game').addEventListener('click', () => {
         runtimeLoadFailed('The prepared game closed.'); return;
     }
     $('launcher').hidden = true; $('game-stage').hidden = false;
+    document.title = playingTitle;
     // Moving a live iframe between DOM parents reloads its browsing context.
     // Reveal the existing host so the prepared Wasm instance is preserved.
     runtimeHost.classList.add('playing');
@@ -324,6 +326,10 @@ fullscreenButton.addEventListener('click', async () => {
         $('game-state').textContent = error.message;
     }
 });
+// Closing or reloading the tab mid-game skips Save & exit, so ask first.
+window.addEventListener('beforeunload', event => {
+    if (!$('game-stage').hidden) event.preventDefault();
+});
 const backButton = $('back-launcher');
 const exitWithoutSaving = $('exit-without-saving');
 const backupHint = 'Download a save backup from Browser controls.';
@@ -331,6 +337,7 @@ function returnToLauncher(saved) {
     discardRuntime();
     $('game-stage').hidden = true;
     $('launcher').hidden = false;
+    document.title = launcherTitle;
     $('game-state').textContent = 'Playing locally';
     exitWithoutSaving.hidden = true;
     status(saved ? 'Progress saved. Your selected ISO is ready to use again.'

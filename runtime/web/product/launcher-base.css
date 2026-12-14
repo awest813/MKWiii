@@ -108,8 +108,8 @@ h2 { margin: 0 0 12px; font-size: 1rem; }
 .setup-guide p { margin: 8px 0 0; }
 summary { color: var(--ink); font-weight: 650; }
 #requirements { list-style: none; padding: 0; margin: 0; }
-#requirements li { margin: 7px 0; }
-#requirements li::before { content: '○'; margin-right: 8px; }
+#requirements li { display: grid; grid-template-columns: 1.5em minmax(0, 1fr); margin: 7px 0; }
+#requirements li::before { content: '○'; text-align: center; }
 #requirements .passed::before { content: '✓'; color: #a8e3a9; }
 #requirements .failed::before { content: '×'; color: var(--danger); }
 .controllers { display: flex; gap: 8px; }

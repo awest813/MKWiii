@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared incremental-build and release-selection logic for the Unix setups (Linux AppImage and
 # macOS), sourced by local-build.sh, local-build-macos.command, macos/extract-disc.command, the
 # AppImage's AppRun and macos/setup.command.
@@ -178,6 +179,10 @@ mkw_write_identity() {
 mkw_sync_tree() {
     local source=$1 destination=$2; shift 2
     local dir relative changed=0 unchanged=0 removed=0
+    # Every path below is "$destination/$dir/..." under rm -rf: refuse empty parts outright.
+    for dir in "$source" "$destination" "$@"; do
+        [[ -n "$dir" ]] || { echo "mkw_sync_tree: empty path argument" >&2; return 1; }
+    done
     for dir in "$@"; do
         if [[ ! -d "$source/$dir" ]]; then
             rm -rf "$destination/$dir"

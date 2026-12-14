@@ -15,7 +15,8 @@ tools. See the [browser status report](web-status.md).
    hosting service.
 3. Start the game after verification and runtime preparation. Connect controllers
    before starting a multiplayer session.
-4. Use **Save & Exit** to sync progress before closing the game. The launcher
+4. Use **Save & exit** to sync progress before closing the game. The browser
+   asks for confirmation if you close or reload the tab mid-game. The launcher
    can reuse the selected ISO in the same tab. Select it again after reloading
    the page. Browser saves are tied to the site origin.
 
@@ -88,7 +89,7 @@ and every AudioWorklet module enabled by the build metadata.
 node runtime/web/verify-static-origin.mjs https://your-host.example/mkw/
 ```
 
-If Save & Exit reports a storage failure, use **Browser controls → Download
+If **Save & exit** reports a storage failure, use **Browser controls → Download
 save backup** while the game remains open. Choose **Exit without saving** if
 you need to return to the launcher after a failed save. The launcher also
 offers it as soon as the game stops. Confirming the exit

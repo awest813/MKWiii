@@ -24,8 +24,9 @@ export async function serveIsolated(root) {
     const server = createServer(async (req, res) => {
         res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
         res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
-        const file = path.join(root, path.normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)));
         try {
+            // decodeURIComponent throws on malformed escapes; answer those with 404 too.
+            const file = path.join(root, path.normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)));
             const data = await readFile(file);
             res.setHeader('Content-Type', kTypes[path.extname(file)] ?? 'application/octet-stream');
             res.end(data);

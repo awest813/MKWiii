@@ -10,6 +10,11 @@
     cursor: default;
 }
 
+/* Dim the picker when it cannot be used, but not while it verifies a disc. */
+.disc-picker:has(input:disabled):not([aria-busy]) {
+    opacity: .6;
+}
+
 .game-toolbar {
     height: var(--game-toolbar-height);
 }

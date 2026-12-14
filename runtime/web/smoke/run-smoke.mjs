@@ -22,6 +22,10 @@ if (!buildDir) {
 }
 const screenshotIndex = rest.indexOf('--keep-screenshot');
 const screenshotPath = screenshotIndex >= 0 ? rest[screenshotIndex + 1] : null;
+if (screenshotIndex >= 0 && !screenshotPath) {
+    console.error('run-smoke: --keep-screenshot needs a file path');
+    process.exit(2);
+}
 
 const { server, base } = await serveIsolated(buildDir);
 const url = `${base}/aurora_smoke.html`;
@@ -45,7 +49,9 @@ try {
         await page.waitForTimeout(250);
     }
     if (!failure) {
-        if (probe?.status !== 0) {
+        if (probe?.status == null) {
+            failure = `app did not finish within ${kTimeoutMs / 1000}s: ${JSON.stringify(probe)}`;
+        } else if (probe.status !== 0) {
             failure = `app did not finish cleanly: ${JSON.stringify(probe)}`;
         } else if (probe.frames !== kFrames) {
             failure = `expected ${kFrames} frames, got ${probe.frames}`;

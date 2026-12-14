@@ -16,7 +16,11 @@ parallel=$(nproc)
 cmake_args=()
 while (($#)); do
     case "$1" in
-        --parallel) parallel=$2; shift 2 ;;
+        --parallel)
+            if [[ ! ${2:-} =~ ^[1-9][0-9]*$ ]]; then
+                echo "synthetic-recomp: --parallel needs a positive job count" >&2; exit 2
+            fi
+            parallel=$2; shift 2 ;;
         --) shift; cmake_args=("$@"); break ;;
         *) echo "synthetic-recomp: unknown argument $1" >&2; exit 2 ;;
     esac
