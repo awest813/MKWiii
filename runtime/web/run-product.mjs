@@ -25,21 +25,38 @@ let timeoutMs = 300_000;
 let expectExit = 0;
 const expectLogs = [];
 const runtimeArgs = ['--allow-software-gpu'];
+function fail(message) {
+    console.error(`run-product: ${message}\n${usage}`);
+    process.exit(2);
+}
+function value(flag) {
+    if (!argv.length || argv[0].startsWith('--')) fail(`${flag} needs a value`);
+    return argv.shift();
+}
+function number(flag, valid) {
+    const text = value(flag), parsed = Number(text);
+    if (!valid(parsed)) fail(`invalid ${flag} value ${text}`);
+    return parsed;
+}
 while (argv.length) {
     const flag = argv.shift();
     if (flag === '--') {
         runtimeArgs.push(...argv.splice(0));
     } else if (flag === '--product') {
-        product = argv.shift();
+        product = value(flag);
     } else if (flag === '--timeout') {
-        timeoutMs = Number(argv.shift()) * 1000;
+        timeoutMs = number(flag, (n) => Number.isFinite(n) && n > 0) * 1000;
     } else if (flag === '--expect-exit') {
-        expectExit = Number(argv.shift());
+        expectExit = number(flag, Number.isInteger);
     } else if (flag === '--expect-log') {
-        expectLogs.push(new RegExp(argv.shift()));
+        const pattern = value(flag);
+        try {
+            expectLogs.push(new RegExp(pattern));
+        } catch (error) {
+            fail(`invalid --expect-log pattern: ${error.message}`);
+        }
     } else {
-        console.error(`run-product: unknown argument ${flag}\n${usage}`);
-        process.exit(2);
+        fail(`unknown argument ${flag}`);
     }
 }
 

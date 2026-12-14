@@ -3,7 +3,8 @@
 Updated November 27, 2026. The browser port is experimental. Gameplay results
 come from local development builds tested in headless Chrome with hardware
 WebGPU and virtual controllers. The `main` branch contains the synthetic browser
-test harness. The game launcher and static packaging tools are still in development.
+test harness and the browser launcher (`runtime/web/product`). The static
+packaging tools are still in development.
 
 ## Verified in local builds
 
