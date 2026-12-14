@@ -28,17 +28,29 @@ internal static class Program
         // AppRun (Launcher/build-appimage.sh) invokes this as `wiicompiled-setup --workspace
         // <cache> <command> [options]` - a global flag ahead of the subcommand - so the command
         // word is whichever token isn't part of a --flag/value pair, not strictly args[0].
-        var (command, flags) = ParseArgs(args);
+        string? command;
+        Dictionary<string, string?> flags;
+        try
+        {
+            (command, flags) = ParseArgs(args);
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine($"error: {ex.Message}");
+            if (args.Contains("--progress-json")) new NdjsonInstallReporter(ProductInfo.Version).Failure(ex.Message);
+            return 1;
+        }
         if (command is null) { PrintUsage(); return 1; }
         var progressJson = flags.ContainsKey("progress-json");
         IInstallReporter reporter = progressJson ? new NdjsonInstallReporter(ProductInfo.Version) : new ConsoleInstallReporter();
 
         try
         {
+            var resultDirectory = "";
             switch (command)
             {
                 case "install":
-                    await InstallAsync(flags, reporter, cts.Token);
+                    resultDirectory = await InstallAsync(flags, reporter, cts.Token);
                     break;
                 case "uninstall":
                     Uninstall();
@@ -55,7 +67,7 @@ internal static class Program
                     PrintUsage();
                     return 1;
             }
-            (reporter as NdjsonInstallReporter)?.Success(flags.GetValueOrDefault("install-dir") ?? "");
+            (reporter as NdjsonInstallReporter)?.Success(resultDirectory);
             return 0;
         }
         catch (OperationCanceledException)
@@ -72,7 +84,7 @@ internal static class Program
         }
     }
 
-    private static async Task InstallAsync(Dictionary<string, string?> flags, IInstallReporter reporter, CancellationToken token)
+    private static async Task<string> InstallAsync(Dictionary<string, string?> flags, IInstallReporter reporter, CancellationToken token)
     {
         // local-build.sh falls back to an x86-64-v2 build when this CPU lacks v3.
         HostCpuRequirement.EnsureSupported(X86CpuProfile.V2);
@@ -126,7 +138,8 @@ internal static class Program
         var profile = installsRetro ? "both" : "base";
         var profiles = installsRetro ? new[] { "base", "retro-rewind" } : new[] { "base" };
         var baseInstallDir = installsRetro ? DefaultInstallDir("base") : null;
-        var installDir = flags.GetValueOrDefault("install-dir") ?? DefaultInstallDir(installsRetro ? "retro-rewind" : "base");
+        var installDir = Path.GetFullPath(
+            flags.GetValueOrDefault("install-dir") ?? DefaultInstallDir(installsRetro ? "retro-rewind" : "base"));
 
         string? retroWfcOfflineDir = null;
         if (downloadPayload)
@@ -168,14 +181,9 @@ internal static class Program
             retroWfcOfflineDir = cacheDir;
         }
 
+        // Omitting --sysroot is fine (local-build.sh adds -UCMAKE_SYSROOT to clear any stale
+        // cached value from a prior configure); ParseArgs rejects --sysroot without a path.
         var sysroot = flags.GetValueOrDefault("sysroot");
-        // --sysroot explicitly provided (even as bare flag at end of argv, which ParseArgs
-        // stores as null) must carry a path; omitting --sysroot entirely is fine (local-build.sh
-        // adds -UCMAKE_SYSROOT to clear any stale cached value from a prior configure).
-        if (flags.ContainsKey("sysroot") && string.IsNullOrWhiteSpace(sysroot))
-        {
-            throw new ArgumentException("--sysroot requires a non-empty directory path.");
-        }
 
         await BuildRunner.RunAsync(
             workspace, profile, installDir, baseInstallDir,
@@ -230,27 +238,63 @@ internal static class Program
         if (installsRetro)
         {
             RuntimeConfiguration.SetRetroRewindRoot(configPath, retroDir!);
+            state.RetroRewindRoot = retroDir;
+            JsonState.Write(StatePath, state);
         }
 
         reporter.Progress(InstallStages.Shortcuts, "Install complete", 99);
+        return installDir;
     }
+
+    // What local-build.sh's publish_built_product copies into an install directory.
+    private static readonly string[] PublishedFiles =
+        ["dsp_coef.bin", "initial_pipeline_cache.db", "cacert.pem", "local-build.json"];
 
     private static void Uninstall()
     {
-        // Matches Windows: UninstallService.cs removes the whole install directory unconditionally -
-        // there is no partial-product uninstall on either platform.
+        // There is no partial-product uninstall: every recorded product is removed.
         var state = JsonState.TryRead<InstallState>(StatePath) ?? new InstallState();
         foreach (var record in state.Products.ToList())
         {
-            if (Directory.Exists(record.InstallDirectory))
-            {
-                Directory.Delete(record.InstallDirectory, recursive: true);
-            }
+            RemoveInstalledFiles(record);
             DesktopEntry.Remove(record.Profile);
             state.Products.Remove(record);
             Console.WriteLine($"Removed {record.Profile} from {record.InstallDirectory}");
         }
+
+        // Leave Config.toml paths alone unless they are still the ones this tool wrote.
+        var configPath = RuntimeConfiguration.ApplicationDataConfigPath;
+        if (File.Exists(configPath))
+        {
+            if (!string.IsNullOrEmpty(state.Workspace))
+                RuntimeConfiguration.RemoveDvdRootIfOwned(configPath, Path.Combine(state.Workspace, "Assets", "DATA"));
+            if (!string.IsNullOrEmpty(state.RetroRewindRoot))
+                RuntimeConfiguration.RemoveRetroRewindRootIfOwned(configPath, state.RetroRewindRoot);
+        }
+        state.RetroRewindRoot = null;
         JsonState.Write(StatePath, state);
+    }
+
+    private static void RemoveInstalledFiles(ProductInstallRecord record)
+    {
+        var directory = record.InstallDirectory;
+        if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return;
+        // The default directories belong to this tool, so remove them whole. A directory chosen
+        // with --install-dir may hold the user's own files (it need not be empty at install), so
+        // remove only what the build published there, then the directory if nothing else is left.
+        if (Path.GetFullPath(directory) == Path.GetFullPath(DefaultInstallDir(record.Profile)))
+        {
+            Directory.Delete(directory, recursive: true);
+            return;
+        }
+        foreach (var name in PublishedFiles.Prepend(record.ExecutableName))
+        {
+            var path = Path.Combine(directory, name);
+            if (File.Exists(path)) File.Delete(path);
+        }
+        var bootstrap = Path.Combine(directory, "wii_bootstrap");
+        if (Directory.Exists(bootstrap)) Directory.Delete(bootstrap, recursive: true);
+        if (!Directory.EnumerateFileSystemEntries(directory).Any()) Directory.Delete(directory);
     }
 
     private static int Launch(string profile, Dictionary<string, string?> flags)
@@ -261,14 +305,14 @@ internal static class Program
         {
             var installHint = profile == "retro-rewind"
                 ? "install --retro-dir <RetroRewind6> {--download-retro-wfc-payload | --skip-retro-wfc-payload}"
-                : $"install --profile {profile}";
+                : "install --game <ISO>";
             Console.Error.WriteLine($"{profile} is not installed. Run '{installHint}' first.");
             return 1;
         }
         var exePath = Path.Combine(record.InstallDirectory, record.ExecutableName);
         if (!File.Exists(exePath))
         {
-            Console.Error.WriteLine($"Installed executable is missing: {exePath}. Run 'install --profile {profile}' again.");
+            Console.Error.WriteLine($"Installed executable is missing: {exePath}. Run 'install' again to rebuild it.");
             return 1;
         }
         var startInfo = new System.Diagnostics.ProcessStartInfo(exePath)
@@ -323,6 +367,17 @@ internal static class Program
     /// RunAsync). The first token that is neither a --flag nor a value already consumed by the
     /// preceding --flag is taken as the command.
     /// </summary>
+    private static readonly HashSet<string> SwitchFlags = new(StringComparer.Ordinal)
+    {
+        "progress-json", "force-clean-build", "download-retro-wfc-payload", "skip-retro-wfc-payload",
+    };
+
+    private static readonly HashSet<string> ValueFlags = new(StringComparer.Ordinal)
+    {
+        "game", "install-dir", "retro-dir", "workspace", "translator-bin", "disc-tool-bin", "cc", "cxx",
+        "fuse-ld", "cmake", "ninja", "native-prebuilt-dir", "sysroot",
+    };
+
     private static (string? Command, Dictionary<string, string?> Flags) ParseArgs(string[] args)
     {
         string? command = null;
@@ -333,14 +388,27 @@ internal static class Program
             if (arg.StartsWith("--", StringComparison.Ordinal))
             {
                 var name = arg[2..];
-                if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                // A switch never takes a value, so `--progress-json install` keeps its command.
+                if (SwitchFlags.Contains(name))
+                {
+                    flags[name] = null;
+                }
+                else if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) &&
+                         !string.IsNullOrWhiteSpace(args[i + 1]))
                 {
                     flags[name] = args[++i];
                 }
+                else if (ValueFlags.Contains(name))
+                {
+                    throw new ArgumentException($"--{name} needs a value.");
+                }
                 else
                 {
-                    flags[name] = null; // boolean flag
+                    flags[name] = null;
                 }
+                // Warn rather than fail, so a newer caller's extra option does not break an install.
+                if (!SwitchFlags.Contains(name) && !ValueFlags.Contains(name))
+                    Console.Error.WriteLine($"warning: ignoring unknown option --{name}");
             }
             else if (command is null)
             {

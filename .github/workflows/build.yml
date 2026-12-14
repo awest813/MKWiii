@@ -47,6 +47,28 @@ jobs:
       - name: Test
         run: dotnet test translator/Translator.sln -c Release --no-build --verbosity normal
 
+  setup:
+    name: Setup (build + self-test)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build the Windows and Linux setup tools
+        shell: bash
+        run: |
+          dotnet build Launcher/WiiCompiled.Setup.Windows/WiiCompiled.Setup.Windows.csproj -c Release -warnaserror
+          dotnet build Launcher/WiiCompiled.Setup.Linux/WiiCompiled.Setup.Linux.csproj -c Release -warnaserror
+
+      - name: Run the Windows setup self-tests
+        shell: bash
+        run: Launcher/WiiCompiled.Setup.Windows/bin/Release/net8.0-windows/WiiCompiled.Setup.exe --self-test
+
   platform_tests:
     name: Host platform (${{ matrix.runner }})
     strategy:

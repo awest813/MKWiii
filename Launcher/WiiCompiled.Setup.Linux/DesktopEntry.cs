@@ -18,19 +18,37 @@ internal static class DesktopEntry
         // exePath is the installed native runtime binary itself (e.g.
         // .../Install/Base/WiiCompiled) - each profile already gets its own .desktop file here,
         // so there is no need to route through the setup tool's own launch-base/launch-retro
-        // subcommand dispatch first. Unquoted: the Desktop Entry spec's Exec grammar doesn't take
-        // a bare '"'-wrapped path, and none is needed here anyway - the only part of this path
-        // that varies is the username, which Unix forbids containing whitespace.
+        // subcommand dispatch first. --install-dir can put spaces or other reserved characters in
+        // the path, so it is quoted for the Exec key, and Path matches `launch-*`'s working directory.
         Directory.CreateDirectory(ApplicationsDirectory);
         var contents =
             "[Desktop Entry]\n" +
             "Type=Application\n" +
             $"Name={displayName}\n" +
-            $"Exec={exePath}\n" +
+            $"Exec={QuoteExecArgument(exePath)}\n" +
+            $"Path={EscapeString(Path.GetDirectoryName(exePath) ?? "")}\n" +
             "Categories=Game;\n" +
             "Terminal=false\n";
         File.WriteAllText(PathFor(profile), contents);
     }
+
+    // Desktop Entry Specification, "The Exec key": inside double quotes, ", `, $ and \ are
+    // backslash-escaped, a literal % is written %%, and the whole value is then escaped as a string
+    // value (so each backslash is doubled again).
+    internal static string QuoteExecArgument(string argument)
+    {
+        var quoted = new System.Text.StringBuilder("\"");
+        foreach (var c in argument)
+        {
+            if (c is '"' or '`' or '$' or '\\') quoted.Append('\\');
+            quoted.Append(c == '%' ? "%%" : c.ToString());
+        }
+        return EscapeString(quoted.Append('"').ToString());
+    }
+
+    // Desktop Entry Specification, "Possible value types": string values escape \ and control characters.
+    internal static string EscapeString(string value) => value
+        .Replace("\\", "\\\\").Replace("\n", "\\n").Replace("\t", "\\t").Replace("\r", "\\r");
 
     public static void Remove(string profile)
     {

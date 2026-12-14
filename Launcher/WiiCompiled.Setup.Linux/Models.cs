@@ -32,4 +32,6 @@ internal sealed class InstallState
     public int SchemaVersion { get; set; } = 1;
     public string Workspace { get; set; } = "";
     public List<ProductInstallRecord> Products { get; set; } = new();
+    /// <summary>The retro_rewind_root this tool wrote to Config.toml, so uninstall removes only its own.</summary>
+    public string? RetroRewindRoot { get; set; }
 }
